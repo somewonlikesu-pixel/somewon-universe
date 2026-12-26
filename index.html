@@ -17,6 +17,7 @@
   --line: light-dark(#D3DDED, #2B3A60);
   --tint: light-dark(#EDF3FC, #162142);
   --blue: light-dark(#2346C8, #93ABFF);
+  --bad: light-dark(#B3261E, #FF9C93);
   --signal: #FFC21A;
   --on-signal: #1A1500;
   --display: "Black Han Sans", "Apple SD Gothic Neo", sans-serif;
@@ -79,7 +80,11 @@ button { font: inherit; cursor: pointer }
 .form { background: var(--tint); border-radius: 14px; padding: 24px; display: grid; gap: 14px; justify-items: start }
 .form .btn:not(.line) { background: light-dark(#2346C8, #4468EC); color: #fff }
 .form .btn:not(.line):hover { background: light-dark(#1B379F, #5A7BF2) }
-.form iframe { width: 100%; height: 620px; border: 0; border-radius: 8px; background: #fff; color-scheme: light }
+.form label { display: grid; gap: 6px; font-weight: 500; width: 100% }
+.form input, .form textarea { font: inherit; width: 100%; min-height: 52px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); resize: vertical }
+.form [aria-invalid=true] { border-color: var(--bad) }
+.err { color: var(--bad); font-weight: 500 }
+.btn:disabled { opacity: .6; cursor: progress }
 .small { font-size: 15px; color: var(--soft) }
 .kakao { background: #FEE500; color: #191600; border-radius: 14px; padding: 28px; display: grid; grid-template-columns: 1fr 200px; gap: 28px; align-items: center }
 .kakao h2 { font-size: 26px; margin-bottom: 8px }
@@ -147,13 +152,25 @@ canvas { position: fixed; inset: 0; pointer-events: none; z-index: 9 }
       <div><p class="count">5단계 중 2단계</p><h1 tabindex="-1">노션 이메일 주소를 알려주세요</h1></div>
       <div class="say">
         <p>프로젝트 썸원의 모든 콘텐츠는 노션 페이지에 기록되어 있어요. 여기에 입장하려면, 노션 가입 이메일 주소를 저에게 알려주셔야 해요. 그래야 제가 초대할 수 있어요.</p>
-        <p><b>아래의 입력 링크에 기입해주세요.</b></p>
+        <p><b>아래에 기입해주세요.</b></p>
       </div>
-      <div class="form" id="tally">
-        <a class="btn" href="https://tally.so/r/wMdA8Y" target="_blank" rel="noopener">노션 이메일 주소 입력하기</a>
+      <form class="form" id="mailForm" novalidate>
+        <label for="fName">이름<input id="fName" type="text" autocomplete="name" placeholder="홍길동"></label>
+        <label for="fMail">노션 가입 이메일 주소<input id="fMail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" placeholder="abc@gmail.com"></label>
+        <label for="fWish">멤버십에 있으면 좋겠다는 혜택 (선택)<textarea id="fWish" rows="2" placeholder="없으면 비워두셔도 돼요"></textarea></label>
+        <p class="err" id="fErr" role="alert" hidden></p>
+        <button class="btn" id="fSend">보내고 다음으로</button>
         <p class="small">아직 노션 계정이 없다면 <a href="https://www.notion.so/signup" target="_blank" rel="noopener">노션에 먼저 가입</a>해주세요. 무료로 충분해요.</p>
+      </form>
+      <div class="form" id="sent" hidden>
+        <p><b>이메일 주소를 잘 받았어요.</b> 확인하고 노션으로 초대해드릴게요.</p>
+        <button class="btn line" id="resend">다른 주소로 다시 보내기</button>
       </div>
-      <div class="nav"><button class="btn" data-done="notion" data-go="2">입력했어요, 다음으로</button><button class="text" data-skip="notion" data-go="2">나중에 할게요</button></div>
+      <div class="form" id="tally" hidden>
+        <p id="tallyWhy" hidden>전송이 확인되지 않았어요. 아래 폼에서 입력해주세요.</p>
+        <a class="btn" href="https://tally.so/r/wMdA8Y" target="_blank" rel="noopener">노션 이메일 주소 입력하기</a>
+      </div>
+      <div class="nav"><button class="btn" id="notionNext" data-done="notion" data-go="2" hidden>입력했어요, 다음으로</button><button class="text" id="notionLater" data-skip="notion" data-go="2">나중에 할게요</button></div>
     </section>
 
     <section class="page" data-step="2" hidden>
@@ -258,6 +275,7 @@ $('zones').innerHTML = ZONES.map(z => `<section class="zone"><h2${z.color ? ` st
   `<section class="todo"><h2>찾는 콘텐츠가 있다면</h2><p>노션 왼쪽 위의 ‘검색’에 궁금한 내용을 키워드로 넣어보세요. 지금까지 쌓인 콘텐츠 중에서 찾아줘요.</p></section>`;
 
 function finish() {
+  notionStep();
   const left = [['notion', 1, '노션 이메일 주소 입력하기'], ['kakao', 2, '카카오톡 채널 추가하기']].filter(([k]) => S.status[k] !== 'done');
   $('todo').hidden = !left.length;
   $('todo').innerHTML = '<h2>아직 남은 일이 있어요</h2>' + left.map(([, i, t]) => `<button class="btn line" data-go="${i}">${t}</button>`).join('');
@@ -284,7 +302,6 @@ function show(move) {
   });
   document.querySelectorAll('[data-step]').forEach(p => p.hidden = +p.dataset.step !== S.step);
   document.querySelector('canvas')?.remove();
-  if (!guide && S.step === 1) embedTally();
   finish();
   save();
   if (!move) return;
@@ -313,27 +330,49 @@ $('copy').addEventListener('click', async e => {
   setTimeout(() => b.textContent = '주소 복사', 1800);
 });
 
-// Tally 폼: 일반 웹 호스팅에서는 페이지 안에 바로 뜨고, 외부 폼을 막는 곳(claude.ai)에서는 버튼만 남습니다.
-let embedded = false;
-function embedTally() {
-  // 숨겨진 상태에서 불러오면 폼이 빈 채로 멈추므로, 2단계가 보일 때 한 번만 부릅니다.
-  if (embedded) return;
-  embedded = true;
-  if (window.claude || /claude/.test(location.hostname)) return;
-  const f = document.createElement('iframe');
-  f.title = '노션 이메일 주소 입력 폼';
-  f.src = 'https://tally.so/embed/wMdA8Y?alignLeft=1&hideTitle=1';
-  document.addEventListener('securitypolicyviolation', e => { if (/frame|child/.test(e.effectiveDirective)) { f.remove(); $('tally').querySelector('.btn').classList.remove('line'); $('tally').querySelector('.btn').textContent = '노션 이메일 주소 입력하기' } });
-  $('tally').querySelector('.btn').textContent = '새 창에서 입력하기';
-  $('tally').querySelector('.btn').classList.add('line');
-  $('tally').prepend(f);
-  addEventListener('message', e => {
-    if (e.origin !== 'https://tally.so') return;
-    let m = e.data;
-    try { if (typeof m === 'string') m = JSON.parse(m) } catch { return }
-    if (m?.event === 'Tally.FormSubmitted') { S.status.notion = 'done'; save(); finish() }
-  });
+// 노션 이메일 입력. Tally 폼(wMdA8Y)이 스스로 보내는 것과 같은 요청을 보냅니다.
+// Tally가 공식 문서로 안내하는 방법이 아니라서, 막히거나 바뀌면 원래 폼 링크로 넘어갑니다.
+// Tally에서 질문을 지우고 새로 만들면 아래 질문 ID도 바꿔야 합니다.
+const TALLY = { form: 'wMdA8Y', name: '6973e3bf-3a75-492a-9f76-7cef6dde41a4', mail: '3f20115b-9d89-4772-acb8-6ee1db738382', wish: 'b6113ad1-f1b1-4aba-ad4b-e62f5c8dc55a' };
+let ids = null, fallback = !!window.claude || /claude/.test(location.hostname); // claude.ai는 외부 전송을 막아 링크만 보여줍니다.
+
+function notionStep() {
+  const done = S.status.notion === 'done';
+  $('mailForm').hidden = done || fallback;
+  $('sent').hidden = !done;
+  $('resend').hidden = fallback;
+  $('tally').hidden = done || !fallback;
+  $('notionNext').hidden = !done && !fallback;
+  $('notionNext').textContent = done ? '다음으로' : '입력했어요, 다음으로';
+  $('notionLater').hidden = done;
 }
+function fail(text, el) {
+  $('fErr').textContent = text; $('fErr').hidden = false;
+  if (el) { el.setAttribute('aria-invalid', 'true'); el.focus() }
+}
+$('mailForm').addEventListener('input', e => { e.target.removeAttribute('aria-invalid'); $('fErr').hidden = true });
+$('resend').addEventListener('click', () => { delete S.status.notion; ids = null; save(); finish(); $('fMail').focus() });
+$('mailForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('fName').value.trim(), mail = $('fMail').value.trim(), wish = $('fWish').value.trim();
+  if (!name) return fail('이름을 적어주세요.', $('fName'));
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return fail('이메일 주소를 다시 확인해주세요.', $('fMail'));
+  const b = $('fSend');
+  b.disabled = true; b.textContent = '보내는 중…';
+  ids ||= { sessionUuid: crypto.randomUUID(), respondentUuid: crypto.randomUUID() };
+  const responses = { [TALLY.name]: name, [TALLY.mail]: mail };
+  if (wish) responses[TALLY.wish] = wish;
+  try {
+    const r = await fetch(`https://api.tally.so/forms/${TALLY.form}/respond`, { method: 'POST', signal: AbortSignal.timeout(15000),
+      headers: { 'content-type': 'application/json', 'tally-version': '2025-01-15' },
+      body: JSON.stringify({ ...ids, responses, captchas: {}, isCompleted: true }) });
+    if (!r.ok || !(await r.json()).submissionId) throw 0;
+    S.status.notion = 'done'; save();
+    $('mailForm').reset();
+    if (S.step === 1) go(2); else finish();
+  } catch { fallback = true; $('tallyWhy').hidden = false; notionStep() }
+  b.disabled = false; b.textContent = '보내고 다음으로';
+});
 
 function confetti() {
   if (quiet) return;
