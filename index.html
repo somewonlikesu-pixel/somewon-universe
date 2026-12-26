@@ -284,6 +284,7 @@ function show(move) {
   });
   document.querySelectorAll('[data-step]').forEach(p => p.hidden = +p.dataset.step !== S.step);
   document.querySelector('canvas')?.remove();
+  if (!guide && S.step === 1) embedTally();
   finish();
   save();
   if (!move) return;
@@ -313,7 +314,11 @@ $('copy').addEventListener('click', async e => {
 });
 
 // Tally 폼: 일반 웹 호스팅에서는 페이지 안에 바로 뜨고, 외부 폼을 막는 곳(claude.ai)에서는 버튼만 남습니다.
+let embedded = false;
 function embedTally() {
+  // 숨겨진 상태에서 불러오면 폼이 빈 채로 멈추므로, 2단계가 보일 때 한 번만 부릅니다.
+  if (embedded) return;
+  embedded = true;
   if (window.claude || /claude/.test(location.hostname)) return;
   const f = document.createElement('iframe');
   f.title = '노션 이메일 주소 입력 폼';
@@ -346,7 +351,6 @@ function confetti() {
 function start(kept) {
   try { S = { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch {}
   if (kept && kept.status) S = { ...blank(), ...kept };
-  embedTally();
   show(false);
 }
 window.claude?.hot?.snapshot(() => S);
